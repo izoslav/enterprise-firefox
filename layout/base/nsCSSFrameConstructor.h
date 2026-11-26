@@ -2047,7 +2047,12 @@ class nsCSSFrameConstructor final : public nsFrameManager {
 
   void ConstructAnonymousContentForRoot(nsFrameConstructorState& aState,
                                         nsContainerFrame* aCanvasFrame,
+                                        nsContainerFrame* aCustomContentParent,
                                         nsIContent* aDocElement, nsFrameList&);
+  void ConstructAnonymousContentItems(
+      nsFrameConstructorState& aState, nsContainerFrame* aFrame,
+      nsTArray<nsIAnonymousContentCreator::ContentInfo>& aItems,
+      nsFrameList& aList);
 
  public:
   friend class nsFrameConstructorState;

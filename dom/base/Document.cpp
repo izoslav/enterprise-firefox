@@ -9319,7 +9319,12 @@ void Document::CreateCustomContentContainerIfNeeded() {
                      IsKnownNewAttr::Yes);
 
   if (IsStaticDocument()) {
-    container->ClassList()->Add(u"moz-print"_ns, IgnoreErrors());
+    for (auto& content : mAnonymousContents) {
+      if (content->IsPrintable()) {
+        container->ClassList()->Add(u"moz-print"_ns, IgnoreErrors());
+        break;
+      }
+    }
   }
 
   nsAutoScriptBlocker scriptBlocker;
@@ -9343,7 +9348,7 @@ void Document::CreateCustomContentContainerIfNeeded() {
 already_AddRefed<AnonymousContent> Document::InsertAnonymousContent(
     const AnonymousContentOptions& aOptions, ErrorResult& aRv) {
   RefPtr<AnonymousContent> anonContent =
-      AnonymousContent::Create(*this, aOptions.mIncludeInStaticClones);
+      AnonymousContent::Create(*this, aOptions.mPrintable);
   if (!anonContent) {
     aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
     return nullptr;
@@ -13433,30 +13438,6 @@ nsresult Document::CloneDocHelper(Document* clone) const {
     // once, so we don't do that here. However, we do want to act as if there is
     // a script handling object. So we set mHasHadScriptHandlingObject.
     clone->mHasHadScriptHandlingObject = true;
-
-    // Cloning needs to happen after setting mHasHadScriptHandlingObject,
-    // otherwise nsINode::CloneAndAdopt rejects importing from a scriptable
-    // source by setting NS_ERROR_UNEXPECTED and returning null.
-    BooleanOrImportNodeOptions cloneOptions;
-    cloneOptions.SetAsBoolean() = true;
-
-    for (auto& content : mAnonymousContents) {
-      if (!content->IsIncludedInStaticClones()) {
-        continue;
-      }
-
-      AnonymousContentOptions acOptions;
-      acOptions.mIncludeInStaticClones = true;
-      RefPtr destination =
-          clone->InsertAnonymousContent(acOptions, IgnoreErrors());
-
-      for (nsIContent* child = content->Root()->GetFirstChild(); child;
-           child = child->GetNextSibling()) {
-        RefPtr clonedChild =
-            clone->ImportNode(*child, cloneOptions, IgnoreErrors());
-        destination->Root()->AppendChild(*clonedChild, IgnoreErrors());
-      }
-    }
   } else if (scriptObject) {
     clone->SetScriptHandlingObject(scriptObject);
   } else {
@@ -14940,6 +14921,27 @@ already_AddRefed<Document> Document::CreateStaticClone(
       static_cast<dom::ReferrerInfo*>(mReferrerInfo.get())->Clone();
   clonedDoc->mPreloadReferrerInfo = clonedDoc->mReferrerInfo;
   CachePrintSelectionRanges(*this, *clonedDoc);
+
+  BooleanOrImportNodeOptions cloneOptions;
+  cloneOptions.SetAsBoolean() = true;
+
+  for (auto& content : mAnonymousContents) {
+    if (!content->IsPrintable()) {
+      continue;
+    }
+
+    AnonymousContentOptions acOptions;
+    acOptions.mPrintable = true;
+    RefPtr destination =
+        clonedDoc->InsertAnonymousContent(acOptions, IgnoreErrors());
+
+    for (nsIContent* child = content->Root()->GetFirstChild(); child;
+         child = child->GetNextSibling()) {
+      RefPtr clonedChild =
+          clonedDoc->ImportNode(*child, cloneOptions, IgnoreErrors());
+      destination->Root()->AppendChild(*clonedChild, IgnoreErrors());
+    }
+  }
 
   // We're done with the clone, embed ourselves into the document viewer and
   // clone our children. The order here is pretty important, because our

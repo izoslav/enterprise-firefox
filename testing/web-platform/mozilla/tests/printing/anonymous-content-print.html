@@ -5,14 +5,12 @@
 		<link rel="match" href="reference/anonymous-content.html">
 		<script>
 			window.onload = () => {
-				const target = document.getElementById("target");
 				const chromeDocument = SpecialPowers.wrap(document);
 
-				function addOverlay(text, includeInStaticClones) {
-					const overlay = target.cloneNode(false);
-					overlay.removeAttribute("id");
+				function addOverlay(text, printable) {
+					const overlay = document.createElement("div");
 					overlay.textContent = text;
-					chromeDocument.insertAnonymousContent({ includeInStaticClones }).root.appendChild(overlay);
+					chromeDocument.insertAnonymousContent({ printable }).root.appendChild(overlay);
 				}
 
 				addOverlay("Printable", true);
@@ -23,6 +21,5 @@
 		</script>
 	</head>
 	<body>
-		<div id="target"></div>
 	</body>
 </html>

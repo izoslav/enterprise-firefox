@@ -464,7 +464,7 @@ parsererror|sourcetext {
 
 .moz-custom-content-container.moz-print:-moz-native-anonymous {
   -moz-top-layer: none;
-  position: fixed;
+  position: fixed !important;
   z-index: 2147483647;
 }
 

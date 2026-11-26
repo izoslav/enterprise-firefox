@@ -294,13 +294,12 @@ ViewportFrame::BuildDisplayListForViewTransitionsAndNACTopLayer(
 
   if (dom::Element* container = doc->GetCustomContentContainer()) {
     if (nsIFrame* frame = container->GetPrimaryFrame()) {
-      // TODO(mkolodziej): update check here?
-      if (!doc->IsStaticDocument()) {
-        MOZ_ASSERT(frame->StyleDisplay()->mTopLayer != StyleTopLayer::None,
-                   "ua.css should ensure this");
+      if (frame->StyleDisplay()->mTopLayer != StyleTopLayer::None) {
         MOZ_ASSERT(frame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW));
+        BuildDisplayListForTopLayerFrame(aBuilder, frame, &topLayerList);
+      } else {
+        MOZ_ASSERT(doc->IsStaticDocument(), "ua.css should ensure this");
       }
-      BuildDisplayListForTopLayerFrame(aBuilder, frame, &topLayerList);
     }
   }
 

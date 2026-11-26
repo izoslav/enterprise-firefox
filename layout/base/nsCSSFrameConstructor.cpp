@@ -2547,7 +2547,10 @@ nsIFrame* nsCSSFrameConstructor::ConstructDocElementFrame(
   // changing nsCanvasFrame (and a whole lot of other potentially unknown code)
   // to look at the last child to find the root frame rather than the first
   // child.
-  ConstructAnonymousContentForRoot(state, mCanvasFrame,
+  nsContainerFrame* customContentParent = state.mPresContext->IsPaginated()
+                                              ? mDocElementContainingBlock
+                                              : mCanvasFrame;
+  ConstructAnonymousContentForRoot(state, mCanvasFrame, customContentParent,
                                    mRootElementFrame->GetContent(), frameList);
   mCanvasFrame->AppendFrames(FrameChildListID::Principal, std::move(frameList));
 
@@ -2796,8 +2799,12 @@ void nsCSSFrameConstructor::SetUpDocElementContainingBlock(
 
 void nsCSSFrameConstructor::ConstructAnonymousContentForRoot(
     nsFrameConstructorState& aState, nsContainerFrame* aCanvasFrame,
-    nsIContent* aDocElement, nsFrameList& aFrameList) {
-  NS_ASSERTION(aCanvasFrame->IsCanvasFrame(), "aFrame should be canvas frame!");
+    nsContainerFrame* aCustomContentParent, nsIContent* aDocElement,
+    nsFrameList& aFrameList) {
+  NS_ASSERTION(aCanvasFrame->IsCanvasFrame(),
+               "aCanvasFrame should be canvas frame!");
+  NS_ASSERTION(aCustomContentParent->IsCanvasFrame(),
+               "aCustomContentParent should be a canvas frame!");
   MOZ_ASSERT(mRootElementFrame->GetContent() == aDocElement);
 
   AutoTArray<nsIAnonymousContentCreator::ContentInfo, 4> anonymousItems;
@@ -2814,20 +2821,37 @@ void nsCSSFrameConstructor::ConstructAnonymousContentForRoot(
     if (!container->HasServoData()) {
       mPresShell->StyleSet()->StyleNewSubtree(container);
     }
-    anonymousItems.AppendElement(container);
+    if (aCustomContentParent == aCanvasFrame) {
+      anonymousItems.AppendElement(container);
+    } else {
+      AutoTArray<nsIAnonymousContentCreator::ContentInfo, 1> customContent;
+      customContent.AppendElement(container);
+      nsFrameList customContentFrames;
+      ConstructAnonymousContentItems(aState, aCustomContentParent,
+                                     customContent, customContentFrames);
+      aCustomContentParent->AppendFrames(FrameChildListID::Principal,
+                                         std::move(customContentFrames));
+    }
   }
 
-  if (anonymousItems.IsEmpty()) {
+  ConstructAnonymousContentItems(aState, aCanvasFrame, anonymousItems,
+                                 aFrameList);
+}
+
+void nsCSSFrameConstructor::ConstructAnonymousContentItems(
+    nsFrameConstructorState& aState, nsContainerFrame* aFrame,
+    nsTArray<nsIAnonymousContentCreator::ContentInfo>& aItems,
+    nsFrameList& aList) {
+  if (aItems.IsEmpty()) {
     return;
   }
 
   AutoFrameConstructionItemList itemsToConstruct(this);
-  AutoFrameConstructionPageName pageNameTracker(aState, aCanvasFrame);
-  AddFCItemsForAnonymousContent(aState, aCanvasFrame, anonymousItems,
-                                itemsToConstruct, pageNameTracker);
-  ConstructFramesFromItemList(aState, itemsToConstruct, aCanvasFrame,
-                              /* aParentIsWrapperAnonBox = */ false,
-                              aFrameList);
+  AutoFrameConstructionPageName pageNameTracker(aState, aFrame);
+  AddFCItemsForAnonymousContent(aState, aFrame, aItems, itemsToConstruct,
+                                pageNameTracker);
+  ConstructFramesFromItemList(aState, itemsToConstruct, aFrame,
+                              /* aParentIsWrapperAnonBox= */ false, aList);
 }
 
 PrintedSheetFrame* nsCSSFrameConstructor::ConstructPrintedSheetFrame(

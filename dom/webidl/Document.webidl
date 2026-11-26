@@ -547,7 +547,7 @@ partial interface Document {
 };
 
 dictionary AnonymousContentOptions {
-  boolean includeInStaticClones = false;
+  boolean printable = false;
 };
 
 /**
